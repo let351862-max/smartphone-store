@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Giỏ Hàng - SmartPhone Store</title>
+    <link rel="stylesheet" href="../css/base.css">
+    <link rel="stylesheet" href="../css/layout.css">
+    <style>
+        .cart-container { max-width: 900px; margin: 40px auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .cart-title { font-size: 24px; font-weight: 800; margin-bottom: 20px; color: #1e3a8a; }
+        .cart-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        .cart-table th, .cart-table td { padding: 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+        .cart-table th { background: #f8fafc; color: #475569; }
+        .cart-img { width: 60px; height: 60px; object-fit: contain; }
+        .total-box { text-align: right; font-size: 20px; font-weight: 800; color: #dc2626; margin-bottom: 20px; }
+        .btn-checkout { background: #2563eb; color: white; padding: 12px 30px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; float: right; }
+        .btn-checkout:hover { background: #1d4ed8; }
+        .btn-delete { background: #ef4444; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-container">
+            <div class="header-top">
+                <a href="index.html" class="logo">SmartPhone<span>Store</span></a>
+                <a href="index.html" style="text-decoration: none; font-weight: bold; color: #2563eb;">← Tiếp tục mua sắm</a>
+            </div>
+        </div>
+    </header>
+
+    <div class="cart-container">
+        <div class="cart-title">🛒 Giỏ Hàng Của Bạn</div>
+        <div id="cartContent">
+            <!-- Dữ liệu giỏ hàng sẽ đổ vào đây -->
+        </div>
+    </div>
+
+    <script src="../js/main.js"></script>
+    <script>
+        function renderCart() {
+            const cart = getCart();
+            const container = document.getElementById('cartContent');
+
+            if(cart.length === 0) {
+                container.innerHTML = '<p style="text-align: center; color: #64748b; padding: 30px;">Giỏ hàng của bạn đang trống!</p>';
+                return;
+            }
+
+            let html = `
+                <table class="cart-table">
+                    <thead>
+                        <tr>
+                            <th>Sản phẩm</th>
+                            <th>Đơn giá</th>
+                            <th>Số lượng</th>
+                            <th>Thành tiền</th>
+                            <th>Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            let totalMoney = 0;
+
+            cart.forEach((item, index) => {
+                let itemTotal = item.price * item.quantity;
+                totalMoney += itemTotal;
+                html += `
+                    <tr>
+                        <td>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <img src="${item.image}" class="cart-img">
+                                <span>${item.name}</span>
+                            </div>
+                        </td>
+                        <td>${formatCurrency(item.price)}</td>
+                        <td>
+                            <button onclick="changeQty(${index}, -1)" style="padding: 2px 8px;">-</button>
+                            <span style="margin: 0 10px; font-weight: bold;">${item.quantity}</span>
+                            <button onclick="changeQty(${index}, 1)" style="padding: 2px 8px;">+</button>
+                        </td>
+                        <td style="font-weight: bold; color: #dc2626;">${formatCurrency(itemTotal)}</td>
+                        <td><button class="btn-delete" onclick="removeItem(${index})">Xóa</button></td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                    </tbody>
+                </table>
+                <div class="total-box">Tổng thanh toán: ${formatCurrency(totalMoney)}</div>
+                <button class="btn-checkout" onclick="checkout()">Tiến hành thanh toán</button>
+            `;
+
+            container.innerHTML = html;
+        }
+
+        function changeQty(index, delta) {
+            let cart = getCart();
+            cart[index].quantity += delta;
+            if(cart[index].quantity <= 0) {
+                cart.splice(index, 1);
+            }
+            saveCart(cart);
+            renderCart();
+        }
+
+        function removeItem(index) {
+            let cart = getCart();
+            cart.splice(index, 1);
+            saveCart(cart);
+            renderCart();
+        }
+
+        function checkout() {
+            alert('Đặt hàng thành công! Cảm ơn bạn đã mua hàng tại SmartPhone Store.');
+            localStorage.removeItem('cart');
+            window.location.href = 'index.html';
+        }
+
+        renderCart();
+    </script>
+</body>
+</html>

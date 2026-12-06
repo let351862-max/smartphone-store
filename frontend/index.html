@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartPhone Store - DACN ĐT</title>
+    <!-- Đường dẫn gọi các file CSS từ thư mục gốc css/ -->
+    <link rel="stylesheet" href="../css/base.css">
+    <link rel="stylesheet" href="../css/layout.css">
+    <link rel="stylesheet" href="../css/components.css">
+</head>
+<body>
+
+    <!-- HEADER / ĐẦU TRANG -->
+    <header>
+        <div class="header-container">
+            <div class="header-top">
+                <a href="index.html" class="logo">SmartPhone<span>Store</span></a>
+                <div class="search-bar">
+                    <input type="text" id="searchInput" placeholder="Tìm kiếm máy, pin trâu, màn hình đẹp..." onkeyup="searchProduct()">
+                    <button onclick="searchProduct()">Tìm</button>
+                </div>
+                <!-- Khu vực Giỏ hàng & Tài khoản người dùng -->
+                <div class="user-actions" id="userActionBox">
+                    <a href="cart.html">🛒 Giỏ hàng (<span id="cartCount">0</span>)</a>
+                    <a href="login.html">👤 Đăng nhập</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- THANH ĐIỀU HƯỚNG & LỌC SẢN PHẨM -->
+        <nav>
+            <div class="nav-container">
+                <button class="nav-btn active" onclick="filterBrand('ALL', this)">TẤT CẢ</button>
+                <button class="nav-btn" onclick="filterBrand('HOT', this)" style="color: #fde047;">🔥 HOT TREND</button>
+                <button class="nav-btn" onclick="filterBrand('NEW', this)" style="color: #6ee7b7;">✨ HÀNG MỚI</button>
+                <button class="nav-btn" onclick="filterBrand('APPLE', this)">IPHONE</button>
+                <button class="nav-btn" onclick="filterBrand('SAMSUNG', this)">SAMSUNG</button>
+                <button class="nav-btn" onclick="filterBrand('XIAOMI', this)">XIAOMI</button>
+                <button class="nav-btn" onclick="filterBrand('OPPO', this)">OPPO</button>
+                <button class="nav-btn" onclick="filterBrand('ACCESSORY', this)">PHỤ KIỆN</button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- NỘI DUNG CHÍNH -->
+    <div class="container">
+        <!-- BANNER QUẢNG CÁO -->
+        <div class="banner">
+            <h2>NÂNG CẤP TRẢI NGHIỆM ĐIỆN THOẠI CAO CẤP</h2>
+            <p>Hàng chính hãng VN/A - Bảo hành 12 tháng - Tích hợp Trợ lý AI Tư Vấn Bán Hàng 24/7</p>
+        </div>
+
+        <!-- TIÊU ĐỀ HIỂN THỊ DANH MỤC -->
+        <div class="section-title" id="displayTitle" style="font-size: 22px; font-weight: 800; margin-bottom: 20px;">Tất Cả Sản Phẩm & Phụ Kiện</div>
+
+        <!-- LƯỚI HIỂN THỊ SẢN PHẨM -->
+        <div class="products-grid" id="productList">
+            <!-- Dữ liệu sản phẩm được nạp tự động bằng JavaScript -->
+        </div>
+    </div>
+
+    <!-- CHÂN TRANG (FOOTER) -->
+    <footer>
+        <div class="footer-content">
+            <div>
+                <h4>SmartPhone Store - DACN ĐT</h4>
+                <p>Hệ thống bán lẻ thiết bị di động tích hợp trợ lý AI thông minh.</p>
+                <p style="margin-top: 10px; color: #38bdf8;">📧 hotro@smartphonestore.com</p>
+            </div>
+            <div>
+                <h4>Tiện Ích & Hỗ Trợ</h4>
+                <p>Tư vấn chọn máy pin trâu, màn đẹp nhanh chóng</p>
+                <p>Hỗ trợ trả góp 0% lãi suất qua thẻ tín dụng</p>
+            </div>
+        </div>
+        <div style="text-align: center; margin-top: 30px; font-size: 13px; color: #64748b;">
+            © 2026 SmartPhone Store - Đồ Án Chuyên Ngành Điện Thoại (DACN ĐT).
+        </div>
+    </footer>
+
+   <!-- WIDGET CHATBOT AI NỔI CÓ NÚT GỢI Ý NHANH -->
+    <div class="chat-widget-btn" onclick="toggleChatBox()" title="Trợ lý AI tư vấn">
+        💬
+    </div>
+
+    <div class="chat-box-container hidden" id="chatBoxContainer">
+        <div class="chat-header">
+            <span>🤖 Trợ lý AI Tư Vấn 24/7</span>
+            <button class="chat-close-btn" onclick="toggleChatBox()">✕</button>
+        </div>
+        <div class="chat-messages" id="chatMessages">
+            <div class="chat-message bot">
+                Dạ chào anh/chị! Em là trợ lý AI của SmartPhone Store. Anh/chị cần em tư vấn nhanh tiêu chí nào dưới đây ạ?
+            </div>
+        </div>
+        <!-- Các nút câu hỏi nhanh -->
+        <div class="chat-quick-replies">
+            <button class="quick-btn" onclick="sendQuickQuery('Máy nào pin trâu?')">🔋 Pin trâu</button>
+            <button class="quick-btn" onclick="sendQuickQuery('Màn hình đẹp')">📱 Màn hình đẹp</button>
+            <button class="quick-btn" onclick="sendQuickQuery('Chụp ảnh sắc nét')">📸 Chụp ảnh</button>
+            <button class="quick-btn" onclick="sendQuickQuery('Điện thoại chơi game')">🎮 Chơi game</button>
+        </div>
+        <div class="chat-input-area">
+            <input type="text" id="chatUserInput" placeholder="Nhập câu hỏi..." onkeypress="handleChatKeyPress(event)">
+            <button onclick="sendUserMessage()">Gửi</button>
+        </div>
+    </div>
+
+    <script src="../js/main.js"></script>
+</body>
+</html>

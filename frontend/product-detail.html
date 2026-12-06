@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chi Tiết Sản Phẩm - SmartPhone Store</title>
+    <link rel="stylesheet" href="../css/base.css">
+    <link rel="stylesheet" href="../css/layout.css">
+    <link rel="stylesheet" href="../css/components.css">
+    <style>
+        .detail-wrapper {
+            max-width: 1100px;
+            margin: 30px auto;
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+        }
+
+        .product-gallery {
+            text-align: center;
+        }
+
+        .main-img-box {
+            width: 100%;
+            height: 380px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #f8fafc;
+            border-radius: 10px;
+            padding: 20px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .main-img-box img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            transition: all 0.3s ease;
+        }
+
+        .option-group {
+            margin-bottom: 20px;
+        }
+
+        .option-title {
+            font-size: 14px;
+            font-weight: bold;
+            color: #1e293b;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .option-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .color-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            border: 2px solid #cbd5e1;
+            background: #fff;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+            transition: 0.2s;
+        }
+
+        .color-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 1px solid rgba(0,0,0,0.2);
+        }
+
+        .color-btn.active, .storage-btn.active {
+            border-color: #2563eb;
+            background: #eff6ff;
+            color: #1d4ed8;
+        }
+
+        .storage-btn {
+            padding: 10px 16px;
+            border: 2px solid #cbd5e1;
+            background: #fff;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+            transition: 0.2s;
+        }
+
+        .detail-price-box {
+            background: #f1f5f9;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .current-detail-price {
+            font-size: 28px;
+            font-weight: 800;
+            color: #dc2626;
+        }
+
+        .old-detail-price {
+            font-size: 16px;
+            color: #94a3b8;
+            text-decoration: line-through;
+            margin-left: 10px;
+        }
+
+        .btn-buy-now {
+            width: 100%;
+            background: #2563eb;
+            color: #fff;
+            padding: 15px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .btn-buy-now:hover {
+            background: #1d4ed8;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-container">
+            <div class="header-top">
+                <a href="index.html" class="logo">SmartPhone<span>Store</span></a>
+                <a href="index.html" style="text-decoration: none; font-weight: bold; color: #2563eb;">← Quay lại danh sách</a>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="detail-wrapper" id="productDetailApp">
+            <!-- Dữ liệu chi tiết sẽ được render bằng JavaScript ở đây -->
+        </div>
+    </div>
+
+    <script src="../js/main.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const productId = parseInt(urlParams.get('id')) || 1;
+            
+            // Tìm sản phẩm trong mảng productsData
+            const product = productsData.find(p => p.id === productId) || productsData[0];
+
+            let selectedColor = product.colors ? product.colors[0] : { name: "Mặc định", image: product.image };
+            let selectedStorage = product.storageOptions ? product.storageOptions[0] : { capacity: "Tiêu chuẩn", priceAdd: 0 };
+            let basePrice = product.price;
+
+            const app = document.getElementById('productDetailApp');
+
+            function renderDetail() {
+                // 1. Render nút màu sắc
+                let colorButtonsHtml = '';
+                if (product.colors && product.colors.length > 0) {
+                    colorButtonsHtml = product.colors.map((c) => `
+                        <button type="button" 
+                                class="color-btn ${c.name === selectedColor.name ? 'active' : ''}" 
+                                onclick="changeColor('${c.name}')">
+                            <span class="color-dot" style="background-color: ${c.hex || '#ccc'};"></span>
+                            ${c.name}
+                        </button>
+                    `).join('');
+                } else {
+                    colorButtonsHtml = '<span>Tiêu chuẩn</span>';
+                }
+
+                // 2. Render nút dung lượng GB
+                let storageButtonsHtml = '';
+                if (product.storageOptions && product.storageOptions.length > 0) {
+                    storageButtonsHtml = product.storageOptions.map((s) => `
+                        <button type="button" 
+                                class="storage-btn ${s.capacity === selectedStorage.capacity ? 'active' : ''}" 
+                                onclick="changeStorage('${s.capacity}')">
+                            ${s.capacity} ${s.priceAdd !== 0 ? `(${s.priceAdd > 0 ? '+' : ''}${formatCurrency(s.priceAdd)})` : ''}
+                        </button>
+                    `).join('');
+                } else {
+                    storageButtonsHtml = '<span>Tiêu chuẩn</span>';
+                }
+
+                // Tính tổng tiền sau khi cộng/trừ dung lượng
+                const currentTotalPrice = basePrice + (selectedStorage.priceAdd || 0);
+                const currentImg = selectedColor.image || product.image;
+
+                app.innerHTML = `
+                    <div class="product-gallery">
+                        <div class="main-img-box">
+                            <img id="mainProductImg" src="${currentImg}" alt="${product.name}" onerror="this.src='https://via.placeholder.com/350x350?text=SmartPhone'">
+                        </div>
+                    </div>
+
+                    <div class="product-info-box">
+                        <span style="background: #e2e8f0; padding: 4px 10px; font-size: 12px; font-weight: bold; border-radius: 4px; color: #475569;">${product.brand}</span>
+                        <h1 style="font-size: 24px; color: #0f172a; margin: 10px 0;">${product.name}</h1>
+                        
+                        <div class="detail-price-box">
+                            <span class="current-detail-price">${formatCurrency(currentTotalPrice)}</span>
+                            <span class="old-detail-price">${formatCurrency(product.oldPrice)}</span>
+                        </div>
+
+                        <!-- Chọn màu sắc -->
+                        <div class="option-group">
+                            <span class="option-title">🎨 Chọn màu sắc: <b style="color: #2563eb;">${selectedColor.name}</b></span>
+                            <div class="option-list">
+                                ${colorButtonsHtml}
+                            </div>
+                        </div>
+
+                        <!-- Chọn dung lượng -->
+                        <div class="option-group">
+                            <span class="option-title">💾 Chọn dung lượng: <b style="color: #2563eb;">${selectedStorage.capacity}</b></span>
+                            <div class="option-list">
+                                ${storageButtonsHtml}
+                            </div>
+                        </div>
+
+                        <!-- Cấu hình -->
+                        <div style="background: #f8fafc; padding: 15px; border-radius: 8px; margin-bottom: 20px; font-size: 13px; line-height: 1.8;">
+                            <strong>📋 Cấu hình chi tiết:</strong><br>
+                            • Màn hình: ${product.specs ? product.specs.screen : 'N/A'}<br>
+                            • Chip xử lý: ${product.specs ? product.specs.chip : 'N/A'}<br>
+                            • Dung lượng Pin: ${product.specs ? product.specs.battery : 'N/A'}
+                        </div>
+
+                        <button class="btn-buy-now" onclick="addSelectedToCart()">🛒 Thêm vào giỏ hàng ngay</button>
+                    </div>
+                `;
+            }
+
+            // Đổi màu -> Đổi luôn ảnh hiển thị
+            window.changeColor = function(colorName) {
+                const foundColor = product.colors.find(c => c.name === colorName);
+                if(foundColor) {
+                    selectedColor = foundColor;
+                    renderDetail();
+                }
+            };
+
+            // Đổi dung lượng -> Tính lại giá tiền
+            window.changeStorage = function(capacity) {
+                const foundStorage = product.storageOptions.find(s => s.capacity === capacity);
+                if(foundStorage) {
+                    selectedStorage = foundStorage;
+                    renderDetail();
+                }
+            };
+
+            // Thêm vào giỏ hàng kèm theo màu và dung lượng đã chọn
+            window.addSelectedToCart = function() {
+                let cart = getCart();
+                const totalPrice = basePrice + (selectedStorage.priceAdd || 0);
+                const currentImg = selectedColor.image || product.image;
+                const cartKey = `${product.id}-${selectedColor.name}-${selectedStorage.capacity}`;
+
+                const existingItem = cart.find(item => item.cartKey === cartKey);
+                if (existingItem) {
+                    existingItem.quantity += 1;
+                } else {
+                    cart.push({
+                        cartKey: cartKey,
+                        id: product.id,
+                        name: product.name,
+                        brand: product.brand,
+                        price: totalPrice,
+                        image: currentImg,
+                        color: selectedColor.name,
+                        storage: selectedStorage.capacity,
+                        quantity: 1 
+                    });
+                }
+
+                saveCart(cart);
+                alert(`Đã thêm vào giỏ hàng thành công!\n• Sản phẩm: ${product.name}\n• Màu: ${selectedColor.name}\n• Dung lượng: ${selectedStorage.capacity}`);
+            };
+
+            renderDetail();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,132 @@
+/* css/layout.css - Bố cục chính */
+header {
+    background: #ffffff;
+    border-bottom: 2px solid #e2e8f0;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+}
+
+.header-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 12px 20px;
+}
+
+.header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+
+.logo {
+    font-size: 26px;
+    font-weight: 800;
+    color: #1e3a8a;
+    text-decoration: none;
+}
+
+.logo span {
+    color: #2563eb;
+}
+
+.search-bar {
+    display: flex;
+    flex: 1;
+    max-width: 500px;
+}
+
+.search-bar input {
+    width: 100%;
+    padding: 10px 16px;
+    border: 2px solid #cbd5e1;
+    border-radius: 8px 0 0 8px;
+    outline: none;
+    font-size: 14px;
+}
+
+.search-bar button {
+    padding: 10px 20px;
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 0 8px 8px 0;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.user-actions a {
+    text-decoration: none;
+    color: #334155;
+    font-weight: 600;
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+nav {
+    background: #1e3a8a;
+    margin-top: 10px;
+}
+
+.nav-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: flex;
+    overflow-x: auto;
+}
+
+.nav-btn {
+    color: #93c5fd;
+    background: none;
+    border: none;
+    padding: 14px 24px;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.nav-btn:hover, .nav-btn.active {
+    color: #ffffff;
+    background: #2563eb;
+}
+
+.container {
+    max-width: 1200px;
+    margin: 25px auto;
+    padding: 0 20px;
+}
+
+.banner {
+    background: linear-gradient(135deg, #1e3a8a, #3b82f6);
+    color: white;
+    padding: 35px 30px;
+    border-radius: 12px;
+    margin-bottom: 30px;
+}
+
+.products-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 20px;
+}
+
+footer {
+    background: #0f172a;
+    color: #94a3b8;
+    padding: 40px 0 20px 0;
+    margin-top: 60px;
+    border-top: 4px solid #2563eb;
+}
+
+.footer-content {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 20px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 30px;
+}   
