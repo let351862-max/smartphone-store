@@ -1,0 +1,6 @@
+.venv
+.git
+*.sqlite3*
+__pycache__
+.env
+bank.webp

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>SmartPhone Store</title
+  ><link rel="stylesheet" href="style.css" />
+  <header>
+    <div class="wrap row">
+      <a class="logo" href="#home"><b>SmartPhone</b>Store</a>
+      <form id="search">
+        <input
+          aria-label="Tìm sản phẩm"
+          placeholder="Tìm điện thoại, phụ kiện…"
+          name="q"
+        /><button>Tìm</button>
+      </form>
+      <nav id="nav"></nav>
+    </div>
+  </header>
+  <main class="wrap" id="main">Đang tải sản phẩm…</main>
+  <footer class="wrap">
+    SmartPhone Store · Đồ án chuyên ngành 2026 · Giá và tồn kho minh họa
+  </footer>
+  <button id="chat" onclick="assistantBox.showModal()">
+    ✦ Tư vấn chọn máy
+  </button>
+  <dialog id="assistantBox">
+    <button class="soft close" onclick="assistantBox.close()">Đóng ×</button>
+    <h2>Tư vấn chọn máy</h2>
+    <p>Cho mình biết tên máy, ngân sách hoặc nhu cầu của bạn.</p>
+    <div id="quick"></div>
+    <form id="ask">
+      <input
+        name="query"
+        placeholder="VD. Samsung dưới 10 triệu"
+        required
+      /><button>Gợi ý</button>
+    </form>
+    <div id="answers" aria-live="polite"></div>
+  </dialog>
+  <div id="notice" role="status"></div>
+  <script src="advisor.js"></script>
+  <script src="dashboard.js"></script><script src="extra.js"></script><script src="store.js"></script>
+</html>
