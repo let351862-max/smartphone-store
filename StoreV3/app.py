@@ -1,4 +1,4 @@
-"""SmartPhone Store • FastAPI + SQLite. Run from any directory."""
+"""SmartPhone Store • FastAPI + PostgreSQL / SQLite. Run from any directory."""
 import hashlib, hmac, json, os, re, secrets, sqlite3, time
 from pathlib import Path
 from contextlib import closing
@@ -11,7 +11,32 @@ ROOT = Path(__file__).resolve().parent
 DB = os.environ.get("STORE_DB", str(ROOT / "store.sqlite3"))
 app = FastAPI(title="SmartPhone Store")
 
+URL = os.getenv("DATABASE_URL")
+errors = (sqlite3.IntegrityError,)
+if URL is not None:
+    if not URL.startswith(("postgres://","postgresql://")):
+        raise RuntimeError("DATABASE_URL must be a PostgreSQL URI")
+    import psycopg
+    from psycopg.rows import dict_row
+    errors += (psycopg.IntegrityError,)
+
+    class StoreConnection(psycopg.Connection):
+        # The store's fixed queries use SQLite-style positional parameters.
+        def execute(self, sql, params=None, **kwargs):
+            return super().execute(sql.replace("?", "%s"), params, **kwargs)
+
+        def executemany(self, sql, rows):
+            with self.cursor() as cur:
+                cur.executemany(sql.replace("?", "%s"), rows)
+
+def begin_write(c):
+    # Serialize stock changes, order transitions and initial seeding.
+    c.execute("SELECT pg_advisory_xact_lock(3120224094)" if URL else "BEGIN IMMEDIATE")
+
 def connect():
+    if URL:
+        return StoreConnection.connect(URL, row_factory=dict_row, prepare_threshold=None, connect_timeout=12)
+
     c = sqlite3.connect(DB, timeout=10)
     c.row_factory = sqlite3.Row
     c.execute("PRAGMA foreign_keys=ON")
@@ -19,21 +44,49 @@ def connect():
 
 def init():
     with closing(connect()) as c, c:
-        c.executescript((ROOT / "schema.sql").read_text(encoding="utf8"))
-        c.execute("BEGIN IMMEDIATE")
+        if URL:
+            begin_write(c)
+            c.execute("""CREATE TABLE IF NOT EXISTS users(id SERIAL PRIMARY KEY,name TEXT UNIQUE NOT NULL,salt TEXT,pw TEXT,admin INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER REFERENCES users(id),expires DOUBLE PRECISION);
+CREATE TABLE IF NOT EXISTS products(id SERIAL PRIMARY KEY,data TEXT NOT NULL,stock INTEGER CHECK(stock>=0),active INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS orders(
+ id SERIAL PRIMARY KEY,uid INTEGER REFERENCES users(id),customer TEXT,phone TEXT,address TEXT,
+ total BIGINT,request_key TEXT,state TEXT DEFAULT 'new',created TEXT DEFAULT to_char(current_timestamp AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'),UNIQUE(uid,request_key));
+CREATE TABLE IF NOT EXISTS lines(oid INTEGER REFERENCES orders(id),pid INTEGER REFERENCES products(id),name TEXT,color TEXT,variant TEXT,price INTEGER,qty INTEGER);
+CREATE INDEX IF NOT EXISTS order_lines ON lines(oid);
+CREATE TABLE IF NOT EXISTS locked_users(uid INTEGER PRIMARY KEY REFERENCES users(id));
+CREATE TABLE IF NOT EXISTS profiles(uid INTEGER PRIMARY KEY REFERENCES users(id), customer TEXT,phone TEXT,address TEXT);
+CREATE TABLE IF NOT EXISTS reviews(uid INTEGER REFERENCES users(id),pid INTEGER REFERENCES products(id),stars INTEGER CHECK(stars BETWEEN 1 AND 5),body TEXT,PRIMARY KEY(uid,pid));
+CREATE TABLE IF NOT EXISTS transfers(oid INTEGER PRIMARY KEY REFERENCES orders(id),paid INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS store_images(name TEXT PRIMARY KEY, content BYTEA NOT NULL);
+""")
+        else:
+            c.executescript((ROOT / "schema.sql").read_text(encoding="utf8"))
+            begin_write(c)
         if not c.execute("SELECT 1 FROM products").fetchone():
             for p in json.loads((ROOT/"products.json").read_text(encoding="utf8")):
                 c.execute("INSERT INTO products(id,data,stock) VALUES(?,?,?)",
                           (p["id"], json.dumps(p, ensure_ascii=False), 20))
 
-init()
+            if URL:
+                c.execute("SELECT setval(pg_get_serial_sequence('products','id'),MAX(id)) FROM products")
+        name=os.getenv("STORE_ADMIN_NAME","").strip().lower()
+        password=os.getenv("STORE_ADMIN_PASSWORD","")
+        if name or password:
+            if not name or len(password)<12:
+                raise RuntimeError("Configure both admin variables, password length 12-128")
+            if not c.execute("SELECT 1 FROM users WHERE admin=1").fetchone():
+                if c.execute("SELECT 1 FROM users WHERE name=?",(name,)).fetchone():
+                    raise RuntimeError("Admin name already taken. Choose another name.")
+                add_user(c,name,password,True)
+
 def check(ok, message, status=400):
     if not ok:
         raise HTTPException(status, message)
 
 @app.middleware("http")
 async def guard(request: Request, call_next):
-    if request.method != "GET" and (
+    if request.method not in ("GET","HEAD") and (
         request.headers.get("content-type","").split(";")[0] != "application/json"
         or request.headers.get("sec-fetch-site") == "cross-site"):
         return JSONResponse({"detail":"Yêu cầu không hợp lệ"},403)
@@ -56,8 +109,16 @@ def add_user(c, name, password, admin=False):
     try:
         c.execute("INSERT INTO users(name,salt,pw,admin) VALUES(?,?,?,?)",
                   (name,salt,password_hash(password,salt),int(admin)))
-    except sqlite3.IntegrityError:
+    except errors:
         raise HTTPException(409,"Tên tài khoản đã tồn tại.")
+
+init()
+
+@app.get("/api/health")
+def health():
+    with closing(connect()) as c:
+        c.execute("SELECT 1 FROM products LIMIT 1").fetchone()
+    return {"ok":True,"database":"postgresql" if URL else "sqlite","qr":payment()["qr"]}
 
 class Credentials(BaseModel):
     name: str
@@ -114,7 +175,7 @@ def product(row):
 @app.get("/api/products")
 def products():
     with closing(connect()) as c:
-        return [product(r) for r in c.execute("SELECT * FROM products WHERE active=1")]
+        return [product(r) for r in c.execute("SELECT * FROM products WHERE active=1 ORDER BY id")]
 
 class Form(BaseModel):
     model_config=ConfigDict(str_strip_whitespace=True,strict=True)
@@ -126,7 +187,9 @@ def adjust(c,p,color,variant,amount):
     i=color*len(p["storageOptions"])+variant
     check(p["units"][i]+amount>=0,"Phiên bản này không đủ hàng. Hãy cập nhật giỏ.",409)
     p["units"][i]+=amount
-    c.execute("UPDATE products SET data=json_set(data,'$.units',json(?)),stock=stock+? WHERE id=?",
+    sql = ("UPDATE products SET data=jsonb_set(data::jsonb,'{units}',?::jsonb)::text,stock=stock+? WHERE id=?"
+           if URL else "UPDATE products SET data=json_set(data,'$.units',json(?)),stock=stock+? WHERE id=?")
+    c.execute(sql,
               (json.dumps(p["units"]),amount,p["id"]))
 
 class Profile(Form):
@@ -143,7 +206,7 @@ def profile(u=Depends(member)):
 @app.post("/api/profile")
 def save_profile(data:Profile,u=Depends(member)):
     with closing(connect()) as c,c:
-        c.execute("INSERT OR REPLACE INTO profiles VALUES(?,?,?,?)",(u["id"],data.customer,data.phone,data.address))
+        c.execute("INSERT INTO profiles VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET customer=excluded.customer,phone=excluded.phone,address=excluded.address",(u["id"],data.customer,data.phone,data.address))
     return {"ok":True}
 
 class Password(BaseModel):
@@ -153,7 +216,7 @@ class Password(BaseModel):
 @app.post("/api/password")
 def change_password(data:Password,u=Depends(member)):
     with closing(connect()) as c,c:
-        c.execute("BEGIN IMMEDIATE")
+        begin_write(c)
         r=c.execute("SELECT * FROM users WHERE id=?",(u["id"],)).fetchone()
         check(hmac.compare_digest(r["pw"],password_hash(data.current,r["salt"])),"Sai mật khẩu hiện tại.")
         check(data.new!=data.current,"Mật khẩu mới phải khác mật khẩu cũ.")
@@ -175,7 +238,7 @@ def reviews(pid:int):
 def review(pid:int,data:Review,u=Depends(member)):
     with closing(connect()) as c,c:
         check(c.execute("SELECT 1 FROM orders o JOIN lines l ON o.id=l.oid WHERE o.uid=? AND l.pid=? AND o.state='done'",(u["id"],pid)).fetchone(),"Chỉ khách đã nhận máy mới được đánh giá.",403)
-        c.execute("INSERT OR REPLACE INTO reviews VALUES(?,?,?,?)",(u["id"],pid,data.stars,data.body))
+        c.execute("INSERT INTO reviews VALUES(?,?,?,?) ON CONFLICT(uid,pid) DO UPDATE SET stars=excluded.stars,body=excluded.body",(u["id"],pid,data.stars,data.body))
     return {"ok":True}
 
 @app.post("/api/admin/photo")
@@ -193,12 +256,44 @@ def photo(data:dict[str,str],u=Depends(manager)):
     except Exception:
         raise HTTPException(400,"Ảnh không hợp lệ hoặc vượt 16 megapixel.")
     name=secrets.token_hex(12)+".jpg"
-    im.save(ROOT/"web/images"/name,quality=90)
+    if URL:
+        output=io.BytesIO()
+        im.save(output,format="JPEG",quality=90)
+        with closing(connect()) as c,c:
+            c.execute("INSERT INTO store_images VALUES(?,?)",(name,output.getvalue()))
+    else:
+        im.save(ROOT/"web/images"/name,quality=90)
     return {"name":name}
+
+def uploaded(name):
+    if URL and re.fullmatch(r"[0-9a-f]{24}[.]jpg",name):
+        with closing(connect()) as c:
+            return c.execute("SELECT content FROM store_images WHERE name=?",(name,)).fetchone()
+
+@app.get("/images/{name}")
+def image(name:str):
+    from fastapi.responses import FileResponse
+    path=ROOT/"web/images"/name
+    if Path(name).name==name and path.is_file():
+        return FileResponse(path)
+    row=uploaded(name)
+    check(row,"Không có ảnh",404)
+    return Response(bytes(row["content"]),media_type="image/jpeg")
+
+def qr_bytes():
+    import base64
+    secret=Path("/etc/secrets/bank.b64")
+    if secret.is_file():
+        raw=base64.b64decode(secret.read_text().strip(),validate=True)
+        if raw[:4]!=b"RIFF" or raw[8:12]!=b"WEBP":
+            raise RuntimeError("Invalid bank.b64")
+        return raw
+    local=ROOT/"bank.webp"
+    return local.read_bytes() if local.is_file() else b""
 
 @app.get("/api/payment")
 def payment():
-    return {"qr":(ROOT/"bank.webp").is_file()}
+    return {"qr":bool(qr_bytes())}
 
 class Line(Form):
     id:int
@@ -217,7 +312,7 @@ class Checkout(Form):
 @app.post("/api/orders")
 def checkout(data:Checkout,u=Depends(member)):
     with closing(connect()) as c, c:
-        c.execute("BEGIN IMMEDIATE")
+        begin_write(c)
         old=c.execute("SELECT id FROM orders WHERE uid=? AND request_key=?",(u["id"],data.key)).fetchone()
         if old:
             return {"id":old["id"]}
@@ -236,15 +331,16 @@ def checkout(data:Checkout,u=Depends(member)):
             total+=price*item.qty
             lines.append((item.id,p["name"],color,opt["capacity"],price,item.qty))
             adjust(c,p,item.color,item.option,-item.qty)
-        oid=c.execute("""INSERT INTO orders(uid,customer,phone,address,total,request_key)
-                         VALUES(?,?,?,?,?,?)""",(u["id"],data.customer,data.phone,data.address,total,data.key)).lastrowid
+        insert=c.execute("""INSERT INTO orders(uid,customer,phone,address,total,request_key)
+                         VALUES(?,?,?,?,?,?)""" + (" RETURNING id" if URL else ""),(u["id"],data.customer,data.phone,data.address,total,data.key))
+        oid=insert.fetchone()["id"] if URL else insert.lastrowid
         c.executemany("INSERT INTO lines VALUES(?,?,?,?,?,?,?)",[(oid,*line) for line in lines])
         if data.transfer:
             c.execute("INSERT INTO transfers(oid) VALUES(?)",(oid,))
         return {"id":oid}
 
 def history(c,uid=None):
-    rows=c.execute("SELECT orders.*,transfers.paid FROM orders LEFT JOIN transfers ON transfers.oid=orders.id WHERE ? IS NULL OR uid=? ORDER BY id DESC",(uid,uid))
+    rows=c.execute("SELECT orders.*,transfers.paid FROM orders LEFT JOIN transfers ON transfers.oid=orders.id WHERE CAST(? AS INTEGER) IS NULL OR uid=? ORDER BY id DESC",(uid,uid))
     return [dict(o,items=[dict(i) for i in c.execute("SELECT * FROM lines WHERE oid=?",(o["id"],))]) for o in rows]
 
 @app.get("/api/orders")
@@ -255,7 +351,7 @@ def orders(u=Depends(member)):
 @app.post("/api/orders/{oid}/{action}")
 def transition(oid:int,action:str,u=Depends(member)):
     with closing(connect()) as c, c:
-        c.execute("BEGIN IMMEDIATE")
+        begin_write(c)
         o=c.execute("SELECT * FROM orders WHERE id=?",(oid,)).fetchone()
         check(o and (o["uid"]==u["id"] or u["admin"]),"Không tìm thấy đơn.",404)
         state=o["state"]
@@ -280,7 +376,7 @@ def transition(oid:int,action:str,u=Depends(member)):
 @app.get("/api/admin")
 def dashboard(u=Depends(manager)):
     with closing(connect()) as c:
-        return {"orders":history(c),"products":[product(r) for r in c.execute("SELECT * FROM products")],
+        return {"orders":history(c),"products":[product(r) for r in c.execute("SELECT * FROM products ORDER BY id")],
                 "users":[dict(r) for r in c.execute("SELECT id,name,admin, id IN (SELECT uid FROM locked_users) AS disabled FROM users")]}
 
 class Edit(Form):
@@ -301,9 +397,9 @@ class Edit(Form):
 @app.post("/api/admin/product")
 def edit(data:Edit,u=Depends(manager)):
     check(data.category in ("PHONE","ACCESSORY"),"Sai nhóm.")
-    check(Path(data.image).name==data.image and (ROOT/"web/images"/data.image).is_file(),"Chọn ảnh trong thư mục web/images.")
+    check(Path(data.image).name==data.image and ((ROOT/"web/images"/data.image).is_file() or uploaded(data.image)),"Chọn ảnh trong thư mục web/images.")
     with closing(connect()) as c, c:
-        c.execute("BEGIN IMMEDIATE")
+        begin_write(c)
         img="images/"+data.image
         if data.id:
             row=c.execute("SELECT * FROM products WHERE id=?",(data.id,)).fetchone()
@@ -330,7 +426,7 @@ def edit(data:Edit,u=Depends(manager)):
         check(all(data.price+s["priceAdd"]>0 for s in p["storageOptions"]),"Giá phiên bản phải dương.")
         p.update(name=data.name,brand=data.brand.upper(),image=img,category=data.category,price=data.price,
                  keywords=[k.strip() for k in data.keywords.split(",") if k.strip()])
-        args=(json.dumps(p,ensure_ascii=False),data.stock,data.active)
+        args=(json.dumps(p,ensure_ascii=False),data.stock,int(data.active))
         if data.id:
             c.execute("UPDATE products SET data=?,stock=?,active=? WHERE id=?",(*args,data.id))
         else:
@@ -342,7 +438,7 @@ def lock_user(uid:int,data:dict[str,bool],u=Depends(manager)):
     with closing(connect()) as c,c:
         check(c.execute("SELECT 1 FROM users WHERE id=? AND admin=0",(uid,)).fetchone(),"Chỉ áp dụng cho khách hàng.")
         if data["locked"]:
-            c.execute("INSERT OR IGNORE INTO locked_users VALUES(?)",(uid,))
+            c.execute("INSERT INTO locked_users VALUES(?) ON CONFLICT(uid) DO NOTHING",(uid,))
             c.execute("DELETE FROM sessions WHERE uid=?",(uid,))
         else:
             c.execute("DELETE FROM locked_users WHERE uid=?",(uid,))
@@ -362,7 +458,7 @@ def export(u=Depends(manager)):
     with closing(connect()) as c:
         for o in history(c):
             sheet.append([o["id"],o["created"],o["state"],o["total"],o["total"] if o["state"]=="done" else 0,"COD" if o["paid"] is None else "VietQR","Đã nhận" if o["paid"] else "—"])
-        for r in c.execute("SELECT * FROM products"):
+        for r in c.execute("SELECT * FROM products ORDER BY id"):
             p=product(r)
             inventory.append([p["id"],p["name"],p["price"],p["stock"],"Có" if p["active"] else "Ẩn"])
             inventory.cell(inventory.max_row,2).data_type="s"
@@ -382,5 +478,5 @@ def qr_image(oid:int,u=Depends(member)):
     with closing(connect()) as c:
         check(c.execute("SELECT 1 FROM orders o JOIN transfers t ON t.oid=o.id WHERE o.id=? AND o.uid=? AND o.state='new' AND t.paid=0",(oid,u["id"])).fetchone(),"Không có QR cho đơn này.",404)
     check(payment()["qr"],"Chưa có QR.",404)
-    return Response((ROOT/"bank.webp").read_bytes(),media_type="image/webp")
+    return Response(qr_bytes(),media_type="image/webp")
 app.mount("/",StaticFiles(directory=ROOT/"web",html=True))

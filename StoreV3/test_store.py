@@ -1,6 +1,8 @@
 import os,tempfile,unittest
 from pathlib import Path
 from fastapi.testclient import TestClient
+if "DATABASE_URL" in os.environ:
+    raise RuntimeError("Run tests in an isolated environment without DATABASE_URL")
 import app
 
 class StoreTest(unittest.TestCase):
