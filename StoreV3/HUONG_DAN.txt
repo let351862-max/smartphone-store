@@ -1,0 +1,18 @@
+SMARTPHONE STORE V3 | LÊ VĂN MẠNH • 3120224094 • 24CNTT1
+
+CHẠY TRÊN WINDOWS
+1. Dừng V1/V2 bằng Ctrl+C. Giải nén V3 vào thư mục MỚI. Không ghi đè thư mục cũ. Dùng Python 3.12 hoặc 3.13 và Internet cho lần đầu.
+2. Nhấp đúp BAT_DAU.bat trong V3, không mở index.html trực tiếp. Nếu muốn giữ tài khoản và đơn hàng, chọn 1. Với V1 ở Downloads\SmartPhone_Store\Store\store.sqlite3, xác nhận đúng đường dẫn rồi Enter. Với V2 hoặc V1 ở nơi khác, dán đường dẫn đầy đủ của tệp store.sqlite3 đã dùng, rồi Enter. Nếu muốn bắt đầu mới, chọn 2 rồi tạo Admin, mật khẩu 8–128 ký tự, không hiện khi gõ.
+3. Truy cập http://127.0.0.1:8000 và Ctrl+F5. Giữ cửa sổ máy chủ mở. Những lần sau chạy lại BAT_DAU.bat. Không dùng Live Server. Có thể chạy 04_test.bat ở cửa sổ riêng.
+4. Nếu chạy từng bước thay thế, lần lượt 01_setup.bat, IMPORT_CU.bat nếu cần, 02_admin.bat nếu chưa có Admin và 03_run.bat. Không chạy kiểm thử trước khi nhập dữ liệu cũ trong thư mục mới.
+5. Dữ liệu cũ được sao chép, phiên cũ bị xóa trên bản sao. Không đồng bộ thay đổi giữa hai bản. Nếu chọn sai, dừng máy chủ, giữ thư mục hiện tại và giải nén lại vào một thư mục mới khác. Không xóa dữ liệu.
+6. Đối chiếu số đơn, tổng thu, tồn kho sau chuyển. Tổng tồn cũ được chia đều cho tổ hợp màu và dung lượng, phần dư phân lần lượt từ đầu. Đây là phân bổ ước tính. Điều chỉnh tại Quản trị > Kho hàng > Sửa. Sản phẩm mới có thể nhập màu Đen,Trắng và phiên bản 128GB:0,256GB:500000. Tải ảnh JPG/PNG/WebP tối đa 5 MB, ảnh mới dùng chung các màu.
+
+THANH TOÁN VÀ DEMO
+Đăng ký khách hàng ở cửa sổ ẩn danh. Tìm máy, nhấn So sánh trên 2 sản phẩm rồi mở So sánh · Yêu thích. Chatbot thử “iPhone 15 tầm 30 triệu” và “Samsung dưới 10 triệu”. Giỏ, so sánh và yêu thích lưu trên trình duyệt. Hồ sơ và đơn được lưu trong SQLite.
+COD: khách có thể hủy khi chờ xác nhận. Admin xác nhận, giao, hoàn tất. Doanh thu chỉ cộng đơn hoàn tất, biểu đồ nhóm theo ngày đặt.
+VietQR: chỉ bật khi có tệp bank.webp cùng cấp app.py. Ảnh có tên và số tài khoản thật. Khách tạo đơn chuyển khoản sẽ xem được ảnh đó trong đơn của mình. QR tĩnh không ghi sẵn số tiền hoặc mã đơn. Người trả nhập đúng số tiền, nội dung DH kèm số đơn và kiểm tra người nhận. Khi demo không cần chuyển tiền. Chỉ Admin được xác nhận sau khi kiểm tra trực tiếp giao dịch. Đơn QR chờ xử lý chỉ Admin được hủy sau đối soát. Không tự nhận tiền từ ngân hàng, không hoàn tiền tự động.
+Chỉ khách có đơn hoàn tất mới được viết đánh giá cho sản phẩm đã mua. Hồ sơ cho phép đổi mật khẩu và kết thúc các phiên đăng nhập.
+
+BẢO MẬT VÀ PHÁT HÀNH
+Không gửi gói có bank.webp hoặc dữ liệu store.sqlite3 cho người khác. Dùng bản mã nguồn công khai để nộp hoặc chia sẻ. Bản này mặc định chỉ có COD nếu không cài QR riêng. 05_github.bat là tùy chọn, cần Git for Windows và tài khoản có quyền ghi. Tệp này clone main vào thư mục tạm, tạo nhánh feat/store-v3 và đẩy thư mục StoreV3, không thay đổi main. Chỉ chạy sau khi kiểm tra thư mục web không chứa ảnh riêng. Không tải nguyên thư mục lên GitHub bằng kéo thả.
